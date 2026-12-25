@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wish Crackers 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(#171347,#3b1d5e);color:#fff6e4;font:500 17px/1.5 "Baloo 2",system-ui,sans-serif;text-align:center}
+canvas{position:fixed;inset:0;pointer-events:none}
+main{max-width:480px;margin:auto;padding:32px 20px}
+h1{font-size:2.4rem;line-height:1.1;margin:0 0 8px}
+input,textarea,button{font:inherit;width:100%;padding:12px;margin:6px 0;border-radius:10px;border:2px solid #ffc43d}
+input,textarea{background:#fff6e4;color:#171347}
+button{background:#ffc43d;color:#171347;font-weight:800;cursor:pointer}
+[hidden]{display:none}
+#sky{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:20px 0}
+.c{width:34px;height:70px;padding:0;border:0;border-radius:6px;position:relative;background:repeating-linear-gradient(45deg,#e8344e 0 9px,#ffc43d 9px 13px)}
+.c::before{content:"";position:absolute;left:16px;top:-14px;width:2px;height:14px;background:#fff6e4}
+.c:disabled{cursor:default}
+.c.lit{opacity:.35}
+#wish{font-size:1.4rem;min-height:2em;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<main>
+  <h1 id="title">Wish Crackers 2027</h1>
+  <p id="sub"></p>
+
+  <section id="make" hidden>
+    <input id="name" maxlength="40" placeholder="Your name">
+    <button id="create">Create my sky</button>
+  </section>
+
+  <section id="made" hidden>
+    <p>Save your secret code now. It is shown only once and cannot be recovered.</p>
+    <h1 id="secret"></h1>
+    <p>Send this link to your friends:</p>
+    <input id="link" readonly>
+    <button id="copy">Copy link</button>
+  </section>
+
+  <section id="board" hidden>
+    <div id="sky"></div>
+    <p id="wish" aria-live="polite"></p>
+    <textarea id="text" maxlength="240" rows="3" placeholder="Write an anonymous wish"></textarea>
+    <button id="send">Send cracker</button>
+    <details>
+      <summary>This is my sky</summary>
+      <input id="code" placeholder="Secret code" autocomplete="off">
+      <button id="open">Open my wishes</button>
+    </details>
+  </section>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+const $ = i => document.getElementById(i);
+const id = new URLSearchParams(location.search).get('b');
+
+async function api(body) {
+  const r = await fetch('/api/wishes', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error);
+  return d;
+}
+function run(btn, fn) {
+  $(btn).onclick = async () => {
+    $(btn).disabled = true; $('msg').textContent = '';
+    try { await fn(); } catch (e) { $('msg').textContent = e.message; }
+    $(btn).disabled = false;
+  };
+}
+function sky(n, wishes) {
+  $('sky').replaceChildren(...Array.from({length:n}, (_, i) => {
+    const c = document.createElement('button');
+    c.className = 'c'; c.disabled = !wishes; c.setAttribute('aria-label', 'Cracker ' + (i+1));
+    if (wishes) c.onclick = () => { c.classList.add('lit'); $('wish').textContent = wishes[i]; burst(); };
+    return c;
+  }));
+}
+async function load() {
+  const d = await api({ action:'info', id });
+  $('title').textContent = d.name + '’s New Year sky';
+  const days = Math.ceil((d.unlockAt - Date.now()) / 864e5);
+  $('sub').textContent = `${d.count} crackers waiting. ` + (days > 0 ? `${days} day(s) until they can be opened.` : 'Happy New Year!');
+  sky(d.count);
+  $('board').hidden = false;
+}
+
+const cv = $('fx'), g = cv.getContext('2d');
+let sparks = [];
+function burst() {
+  cv.width = innerWidth; cv.height = innerHeight;
+  const x = innerWidth * (.2 + Math.random() * .6), y = innerHeight * (.2 + Math.random() * .3), h = Math.random() * 360;
+  const start = !sparks.length;
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * 6.28, s = Math.random() * 6;
+    sparks.push({ x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:70, h });
+  }
+  if (start) draw();
+}
+function draw() {
+  g.clearRect(0, 0, cv.width, cv.height);
+  sparks = sparks.filter(p => p.life-- > 0);
+  for (const p of sparks) {
+    p.x += p.vx; p.y += p.vy; p.vy += .06; p.vx *= .98;
+    g.fillStyle = `hsla(${p.h},100%,70%,${p.life/70})`;
+    g.fillRect(p.x, p.y, 3, 3);
+  }
+  if (sparks.length) requestAnimationFrame(draw);
+}
+
+run('create', async () => {
+  const d = await api({ action:'create', name:$('name').value, unlockAt:new Date(2027,0,1).getTime() });
+  $('make').hidden = true; $('made').hidden = false;
+  $('secret').textContent = d.code;
+  $('link').value = `${location.origin}/?b=${d.id}`;
+  burst();
+});
+run('copy', async () => { await navigator.clipboard.writeText($('link').value); $('msg').textContent = 'Link copied.'; });
+run('send', async () => {
+  await api({ action:'send', id, text:$('text').value });
+  $('text').value = ''; burst(); await load();
+  $('msg').textContent = 'Your cracker is in the sky.';
+});
+run('open', async () => {
+  const d = await api({ action:'open', id, code:$('code').value });
+  sky(d.wishes.length, d.wishes);
+  $('msg').textContent = d.wishes.length ? 'Tap a cracker to burst it.' : 'No wishes yet.';
+});
+
+if (id) load().catch(e => $('msg').textContent = e.message);
+else { $('make').hidden = false; $('sub').textContent = 'Friends send secret wishes. You open them on New Year’s Day.'; }
+</script>
+</body>
+</html>
