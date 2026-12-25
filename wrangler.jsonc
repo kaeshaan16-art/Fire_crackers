@@ -1,0 +1,9 @@
+{
+  "name": "wish-crackers",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "wishes", "database_id": "PASTE_YOUR_DATABASE_ID_HERE" }
+  ]
+}
