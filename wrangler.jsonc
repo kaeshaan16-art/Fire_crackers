@@ -4,6 +4,6 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public" },
   "d1_databases": [
-    { "binding": "DB", "database_name": "wishes", "database_id": "PASTE_YOUR_DATABASE_ID_HERE" }
+    { "binding": "DB", "database_name": "wishes", "database_id": "e2142c48-b59f-4aef-bb6b-39fb28caadcc" }
   ]
 }
